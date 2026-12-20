@@ -441,6 +441,9 @@ func applyEnv(cfg *Config) error {
 		if err != nil {
 			return fmt.Errorf("LMBY_DATABASE_MAX_CONNS: %w", err)
 		}
+		if n < 1 || n > 10000 {
+			return fmt.Errorf("LMBY_DATABASE_MAX_CONNS: 超出范围（1~10000）: %d", n)
+		}
 		cfg.Database.MaxConns = int32(n)
 	}
 	if v, ok := os.LookupEnv("LMBY_AUTO_MIGRATE"); ok && v != "" {

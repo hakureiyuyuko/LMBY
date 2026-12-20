@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -731,7 +732,7 @@ func (w *walker) ensureEpisodeItem(ctx context.Context, dir string, res parser.R
 	seasonKey := fmt.Sprintf("%d:%d", seriesID, season)
 	seasonID, ok := w.seasonCache[seasonKey]
 	if !ok {
-		seasonID, err = w.st.FindSeasonID(ctx, seriesID, int32(season))
+		seasonID, err = w.st.FindSeasonID(ctx, seriesID, clampInt32(season))
 		if errors.Is(err, store.ErrNotFound) {
 			seasonID, err = w.st.InsertItem(ctx, store.NewItem{
 				LibraryID: w.lib.ID, Kind: "season", ParentID: &seriesID, SeriesID: &seriesID,
@@ -763,7 +764,7 @@ func (w *walker) ensureEpisodeItem(ctx context.Context, dir string, res parser.R
 		if id, cached := w.episodeCache[epKey]; cached {
 			return id, seriesCreated, nil
 		}
-		id, err := w.st.FindEpisodeID(ctx, seriesID, int32(season), int32(res.Episode))
+		id, err := w.st.FindEpisodeID(ctx, seriesID, clampInt32(season), clampInt32(res.Episode))
 		if errors.Is(err, store.ErrNotFound) {
 			id, err = w.st.InsertItem(ctx, store.NewItem{
 				LibraryID: w.lib.ID, Kind: "episode", ParentID: &seasonID, SeriesID: &seriesID,
@@ -1378,19 +1379,33 @@ func (w *walker) writeIssues(ctx context.Context) error {
 
 // ---------------------------------------------------------------- 小工具
 
+// clampInt32 把可能来自畸形文件名/元数据的整数饱和到 int32 范围。
+//
+// 不检查直接 int32(v)：超范围会截断成负数或乱序的季/集号（CodeQL 的
+// go/incorrect-integer-conversion 也报的就是这里）。
+func clampInt32(v int) int32 {
+	if v > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	if v < math.MinInt32 {
+		return math.MinInt32
+	}
+	return int32(v)
+}
+
 // int32Ptr 把年份之类「0 表示未知」的整数转成可空列的值。
 func int32Ptr(v int) *int32 {
 	if v == 0 {
 		return nil
 	}
-	n := int32(v)
+	n := clampInt32(v)
 	return &n
 }
 
 // seasonInt32 用季号构造非空值：0 是合法的特典季，不能变成 NULL，
 // 否则 (parent_id, season_number) 的唯一约束会失效。
 func seasonInt32(v int) *int32 {
-	n := int32(v)
+	n := clampInt32(v)
 	return &n
 }
 

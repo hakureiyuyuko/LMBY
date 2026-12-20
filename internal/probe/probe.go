@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -70,9 +71,9 @@ type VideoStream struct {
 	// FieldOrder 是隔行信息（progressive / tt / bb …）。空 = 未知或逐行。
 	// 素材是隔行时转码要先去隔行，否则画面会有梳齿。
 	FieldOrder string `json:"fieldOrder,omitempty"`
-	Language       string  `json:"language,omitempty"`
-	Title          string  `json:"title,omitempty"`
-	Default        bool    `json:"default,omitempty"`
+	Language   string `json:"language,omitempty"`
+	Title      string `json:"title,omitempty"`
+	Default    bool   `json:"default,omitempty"`
 }
 
 // AudioStream 是一路音频流。
@@ -359,7 +360,7 @@ func normalizeAudio(s rawStream) AudioStream {
 		Profile:       profile,
 		Channels:      s.Channels,
 		ChannelLayout: s.ChannelLayout,
-		SampleRate:    int(parseInt64(s.SampleRate)),
+		SampleRate:    intFromInt64(parseInt64(s.SampleRate)),
 		BitRate:       parseInt64(s.BitRate),
 		Language:      s.Tags["language"],
 		Title:         title,
@@ -478,6 +479,17 @@ func parseFloat(s string) float64 {
 		return 0
 	}
 	return v
+}
+
+// intFromInt64 饱和转换：32 位平台上 int 只有 32 位，畸形输入会截断。
+func intFromInt64(v int64) int {
+	if v > math.MaxInt {
+		return math.MaxInt
+	}
+	if v < math.MinInt {
+		return math.MinInt
+	}
+	return int(v)
 }
 
 func parseInt64(s string) int64 {
