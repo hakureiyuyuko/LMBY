@@ -347,6 +347,18 @@ func (s *Server) liveSessionForRequest(w http.ResponseWriter, r *http.Request) (
 		writeError(w, http.StatusNotFound, "播放会话不存在或已过期，请重新起播")
 		return nil, false
 	}
+	// 会话归属 + 直播权限：拿到 sid 的其他账号不能看（管理员除外）；
+	// 被关掉直播权限的账号也不行 —— 与点播会话同一套规矩。
+	if auth := currentAuth(r); auth != nil && auth.User != nil {
+		if ps.userID != auth.User.ID && !auth.User.IsAdmin {
+			writeError(w, http.StatusNotFound, "播放会话不存在或已过期，请重新起播")
+			return nil, false
+		}
+		if !auth.User.AllowLiveTV {
+			writeError(w, http.StatusForbidden, "当前账号没有直播权限")
+			return nil, false
+		}
+	}
 	ctx, cancel := contextWithTimeout(r, liveStartTimeout+5*time.Second)
 	defer cancel()
 

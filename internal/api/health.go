@@ -31,14 +31,28 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := contextWithTimeout(r, 3*time.Second)
 	defer cancel()
 
+	start := time.Now()
+	err := s.store.Ping(ctx)
+
+	// 匿名调用只回「活没活着」：版本、ffmpeg 路径/硬件列表、uptime 只给管理员。
+	if !s.isAdmin(r) {
+		if err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
+				"status": "error", "database": map[string]any{"ok": false},
+			})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status": "ok", "database": map[string]any{"ok": true},
+		})
+		return
+	}
+
 	resp := healthResponse{
 		Version:   version.Version,
 		UptimeSec: int64(time.Since(s.started).Seconds()),
 		FFmpeg:    s.ffmpeg,
 	}
-
-	start := time.Now()
-	err := s.store.Ping(ctx)
 	resp.Database.LatencyMS = time.Since(start).Milliseconds()
 	if err != nil {
 		resp.Database.OK = false
@@ -46,7 +60,6 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	} else {
 		resp.Database.OK = true
 	}
-
 	switch {
 	case !resp.Database.OK:
 		resp.Status = "error"
@@ -70,10 +83,12 @@ func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, "查询账号数量失败", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"version":       version.Version,
-		"versionFull":   version.String(),
-		"setupRequired": n == 0,
-		"ffmpeg":        s.ffmpeg.Available,
-	})
+	out := map[string]any{"setupRequired": n == 0}
+	// 版本等信息只给管理员（匿名调用只要知道「要不要初始化」）。
+	if s.isAdmin(r) {
+		out["version"] = version.Version
+		out["versionFull"] = version.String()
+		out["ffmpeg"] = s.ffmpeg.Available
+	}
+	writeJSON(w, http.StatusOK, out)
 }

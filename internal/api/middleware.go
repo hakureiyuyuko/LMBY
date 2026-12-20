@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"github.com/hakureiyuyuko/lmby/internal/auth"
@@ -77,6 +78,22 @@ func (s *Server) requireAdmin(next http.HandlerFunc) http.Handler {
 		}
 		next(w, r)
 	})
+}
+
+// isAdmin 尝试从请求里解析会话（不产生 401），返回请求者是否管理员。
+//
+// 用于**公开**接口对管理员回更多信息（/healthz、/api/v1/meta）：
+// 匿名调用只拿最少的存活状态，版本 / 路径 / 硬件列表只给管理员。
+func (s *Server) isAdmin(r *http.Request) bool {
+	if a := currentAuth(r); a != nil && a.User != nil {
+		return a.User.IsAdmin
+	}
+	token := readSessionCookie(r)
+	if token == "" {
+		return false
+	}
+	_, u, err := s.store.GetSessionUser(r.Context(), auth.HashSessionToken(token))
+	return err == nil && u != nil && u.IsAdmin
 }
 
 // statusRecorder 记录响应状态码与字节数，供访问日志使用。
@@ -155,6 +172,10 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		// API 响应一律不缓存（含认证信息与元数据），防止中间代理缓存。
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			h.Set("Cache-Control", "no-store")
+		}
 		next.ServeHTTP(w, r)
 	})
 }

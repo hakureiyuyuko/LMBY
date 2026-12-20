@@ -130,19 +130,37 @@ func (s *Server) handleCreateLibrary(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleGetLibrary 媒体库详情（含最近一次扫描与问题列表）。
-func (s *Server) handleGetLibrary(w http.ResponseWriter, r *http.Request) {
+// libraryForRequest 取路径里的库并做**可见性**校验：看不到的库按「不存在」
+// 处理（404，与条目级接口一致 —— 不区分「不存在」与「无权限」）。
+func (s *Server) libraryForRequest(w http.ResponseWriter, r *http.Request) (*store.Library, bool) {
 	id, ok := pathID(w, r)
+	if !ok {
+		return nil, false
+	}
+	v, err := s.viewerFor(r.Context(), r)
+	if err != nil {
+		s.serverError(w, "读取权限失败", err)
+		return nil, false
+	}
+	if !v.CanSeeLibrary(id) {
+		writeError(w, http.StatusNotFound, "媒体库不存在")
+		return nil, false
+	}
+	lib, err := s.store.GetLibrary(r.Context(), id)
+	if err != nil {
+		s.notFoundOrError(w, err)
+		return nil, false
+	}
+	return lib, true
+}
+
+func (s *Server) handleGetLibrary(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.libraryForRequest(w, r)
 	if !ok {
 		return
 	}
 	ctx, cancel := contextWithTimeout(r, 15*time.Second)
 	defer cancel()
-
-	lib, err := s.store.GetLibrary(ctx, id)
-	if err != nil {
-		s.notFoundOrError(w, err)
-		return
-	}
 	counts, err := s.store.CountItemsByKind(ctx, lib.ID)
 	if err != nil {
 		s.serverError(w, "统计条目失败", err)
@@ -531,10 +549,11 @@ func (s *Server) handleScanStatus(w http.ResponseWriter, r *http.Request) {
 
 // handleListItems 分页列出条目。
 func (s *Server) handleListItems(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r)
+	lib, ok := s.libraryForRequest(w, r)
 	if !ok {
 		return
 	}
+	id := lib.ID
 	ctx, cancel := contextWithTimeout(r, 20*time.Second)
 	defer cancel()
 

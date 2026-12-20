@@ -214,10 +214,10 @@ X-API-Key: lmby_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
 | GET | `/api/v1/libraries` | 登录 | 列出**当前用户可见**的库 → `{ "libraries": [LibrarySummary] }` |
-| POST | `/api/v1/libraries` | 登录 | 建库 → **201** `{ "library": LibrarySummary, "counts": {} }` |
+| POST | `/api/v1/libraries` | 管理员 | 建库 → **201** `{ "library": LibrarySummary, "counts": {} }` |
 | GET | `/api/v1/libraries/{id}` | 登录 | 库详情（含最近扫描、问题、探测进度、叠加层占用） |
-| PATCH | `/api/v1/libraries/{id}` | 登录 | 编辑（可一次改多项）→ `{ "ok": true }` |
-| DELETE | `/api/v1/libraries/{id}` | 登录 | 删库 → `{ "ok": true }` |
+| PATCH | `/api/v1/libraries/{id}` | 管理员 | 编辑（可一次改多项）→ `{ "ok": true }` |
+| DELETE | `/api/v1/libraries/{id}` | 管理员 | 删库 → `{ "ok": true }` |
 
 `LibrarySummary`（`store.Library` + 统计）：
 
@@ -264,9 +264,9 @@ X-API-Key: lmby_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
-| POST | `/api/v1/libraries/{id}/scan` | 登录 | 触发扫描 → **202** `{ "scanRunId": 7 }`；已在跑回 **409**（响应里也带 `scanRunId`） |
-| DELETE | `/api/v1/libraries/{id}/scan` | 登录 | 取消扫描 → `{ "ok": true }`；没有在跑回 **409** |
-| GET | `/api/v1/libraries/{id}/scan` | 登录 | 查询状态 → `{running, progress, lastScan, issues}` |
+| POST | `/api/v1/libraries/{id}/scan` | 管理员 | 触发扫描 → **202** `{ "scanRunId": 7 }`；已在跑回 **409**（响应里也带 `scanRunId`） |
+| DELETE | `/api/v1/libraries/{id}/scan` | 管理员 | 取消扫描 → `{ "ok": true }`；没有在跑回 **409** |
+| GET | `/api/v1/libraries/{id}/scan` | 管理员 | 查询状态 → `{running, progress, lastScan, issues}` |
 
 触发扫描可选请求体：`{ "refreshMetadata": true }` —— 文件没变也重读同目录的 nfo
 （手改了 nfo 之后靠它生效，不必去 `touch` 媒体文件）。
@@ -289,8 +289,8 @@ deletedFiles, unchanged, itemsNew, images, issues, currentPath, elapsedMs, at}`�
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
-| DELETE | `/api/v1/libraries/{id}/overlay` | 登录 | 清空该库的叠加层 → `{ "ok": true, "files": 120, "bytes": 3456789 }` |
-| GET | `/api/v1/overlay` | 登录 | 各库叠加层占用汇总（设置页看板） |
+| DELETE | `/api/v1/libraries/{id}/overlay` | 管理员 | 清空该库的叠加层 → `{ "ok": true, "files": 120, "bytes": 3456789 }` |
+| GET | `/api/v1/overlay` | 管理员 | 各库叠加层占用汇总（设置页看板） |
 
 `GET /api/v1/overlay` 响应：
 
@@ -327,11 +327,11 @@ deletedFiles, unchanged, itemsNew, images, issues, currentPath, elapsedMs, at}`�
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
 | GET | `/api/v1/items/{id}` | 登录 | 详情（编辑界面的数据源） |
-| PATCH | `/api/v1/items/{id}` | 登录 | 人工编辑字段 + 字段锁定 |
-| POST | `/api/v1/items/{id}/scrape` | 登录 | 只给这一条排一次刮削 |
+| PATCH | `/api/v1/items/{id}` | 管理员 | 人工编辑字段 + 字段锁定 |
+| POST | `/api/v1/items/{id}/scrape` | 管理员 | 只给这一条排一次刮削 |
 | GET | `/api/v1/items/{id}/people` | 登录 | 演职员 |
 | GET | `/api/v1/items/{id}/related` | 登录 | 相关推荐（同库 + 同类型 + 共同流派，离线可算） |
-| POST | `/api/v1/items/batch` | 登录 | 批量操作（多选重刮 / 标记无需匹配） |
+| POST | `/api/v1/items/batch` | 管理员 | 批量操作（多选重刮 / 标记无需匹配） |
 
 **详情**响应 `ItemDetail`：
 
@@ -979,11 +979,11 @@ PUT 请求体（三个字段都是**指针语义**：`nil` = 不改，指向空�
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
 | GET | `/api/v1/tasks` | 登录 | 队列水位与最近任务 |
-| POST | `/api/v1/libraries/{id}/probe` | 登录 | 把该库还没探测的文件批量入队 |
-| POST | `/api/v1/libraries/{id}/probe/reset` | 登录 | 把探测失败的重置为待探测并入队 |
-| POST | `/api/v1/libraries/{id}/scrape` | 登录 | 批量排刮削任务 |
-| GET | `/api/v1/libraries/{id}/scrape` | 登录 | 刮削进度 |
-| POST | `/api/v1/libraries/{id}/scrape/reset` | 登录 | 重置失败的刮削并入队 |
+| POST | `/api/v1/libraries/{id}/probe` | 管理员 | 把该库还没探测的文件批量入队 |
+| POST | `/api/v1/libraries/{id}/probe/reset` | 管理员 | 把探测失败的重置为待探测并入队 |
+| POST | `/api/v1/libraries/{id}/scrape` | 管理员 | 批量排刮削任务 |
+| GET | `/api/v1/libraries/{id}/scrape` | 管理员 | 刮削进度 |
+| POST | `/api/v1/libraries/{id}/scrape/reset` | 管理员 | 重置失败的刮削并入队 |
 
 - `GET /tasks` 参数 `state`（可选）→ `{stats, byKind, recent}`。
   `stats`：`{pending, running, done, failed, canceled, oldestPendingSeconds}`；
@@ -1005,10 +1005,10 @@ PUT 请求体（三个字段都是**指针语义**：`nil` = 不改，指向空�
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
-| GET | `/api/v1/items/{id}/match` | 登录 | 匹配状态与**已存的**候选（含打分明细，不必重搜） |
-| POST | `/api/v1/items/{id}/match` | 登录 | 应用选定候选 |
-| POST | `/api/v1/items/{id}/match/search` | 登录 | 换个词重新搜候选（不落库） |
-| POST | `/api/v1/items/{id}/match/skip` | 登录 | 标记「不需要自动匹配」 |
+| GET | `/api/v1/items/{id}/match` | 管理员 | 匹配状态与**已存的**候选（含打分明细，不必重搜） |
+| POST | `/api/v1/items/{id}/match` | 管理员 | 应用选定候选 |
+| POST | `/api/v1/items/{id}/match/search` | 管理员 | 换个词重新搜候选（不落库） |
+| POST | `/api/v1/items/{id}/match/skip` | 管理员 | 标记「不需要自动匹配」 |
 
 - GET 响应：`{ "item": MatchItem, "candidates": [MatchCandidate] }`。没有候选时前端给「换个词再搜」入口。
 - 应用候选：`{ "providerId": 12345 }` → `{ "ok": true, "matchState": "manual" }`。
