@@ -289,7 +289,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/items/{id}/match/skip", s.requireAdmin(s.handleSkipItemMatch))
 
 	// ---- 后台任务队列（探测 / 刮削）----
-	mux.Handle("GET /api/v1/tasks", s.requireAuth(s.handleTaskStats))
+	mux.Handle("GET /api/v1/tasks", s.requireAdmin(s.handleTaskStats))
 	mux.Handle("POST /api/v1/libraries/{id}/probe", s.requireAdmin(s.handleEnqueueProbes))
 	mux.Handle("POST /api/v1/libraries/{id}/probe/reset", s.requireAdmin(s.handleResetFailedProbes))
 
@@ -299,7 +299,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/libraries/{id}/scrape/reset", s.requireAdmin(s.handleResetFailedScrapes))
 
 	// ---- 实时事件（SSE）----
-	mux.Handle("GET /api/v1/events", s.requireAuth(s.handleEvents))
+	mux.Handle("GET /api/v1/events", s.requireAdmin(s.handleEvents))
 
 	// ---- 播放（M3）----
 	mux.Handle("POST /api/v1/items/{id}/play", s.requireAuth(s.handleStartPlayback))
@@ -342,14 +342,14 @@ func (s *Server) Handler() http.Handler {
 	// 频道列表与播放是普通登录用户就能用；源的增删改（会把频道表整体改动的操作）限管理员。
 	mux.Handle("GET /api/v1/livetv/channels", s.requireAuth(s.handleListTVChannels))
 	mux.Handle("GET /api/v1/livetv/channels/{id}", s.requireAuth(s.handleGetTVChannel))
-	mux.Handle("PATCH /api/v1/livetv/channels/{id}", s.requireAuth(s.handleUpdateTVChannel))
+	mux.Handle("PATCH /api/v1/livetv/channels/{id}", s.requireAdmin(s.handleUpdateTVChannel))
 	mux.Handle("POST /api/v1/livetv/channels/{id}/favorite", s.requireAuth(s.handleToggleTVFavorite))
 	// 频道探测（失效源标记）：真连一次源站，把结果写回 probe / probe_ok / probe_at。
 	// 会真的去连几百个源站，所以只给管理员；查进度普通用户也能看。
 	mux.Handle("GET /api/v1/livetv/channels/probe", s.requireAuth(s.handleTVProbeStatus))
 	mux.Handle("POST /api/v1/livetv/channels/probe", s.requireAdmin(s.handleStartTVProbe))
 	mux.Handle("GET /api/v1/livetv/export.m3u", s.requireAuth(s.handleExportTVM3U))
-	mux.Handle("GET /api/v1/livetv/sources", s.requireAuth(s.handleListTVSources))
+	mux.Handle("GET /api/v1/livetv/sources", s.requireAdmin(s.handleListTVSources))
 	mux.Handle("POST /api/v1/livetv/sources", s.requireAdmin(s.handleCreateTVSource))
 	mux.Handle("PATCH /api/v1/livetv/sources/{id}", s.requireAdmin(s.handleUpdateTVSource))
 	mux.Handle("DELETE /api/v1/livetv/sources/{id}", s.requireAdmin(s.handleDeleteTVSource))
@@ -357,7 +357,7 @@ func (s *Server) Handler() http.Handler {
 	// 直播播放（M5）：同一频道所有观众共用一路 ffmpeg。
 	mux.Handle("POST /api/v1/livetv/channels/{id}/play", s.requireAuth(s.handleStartLivePlay))
 	mux.Handle("POST /api/v1/livetv/channels/{id}/share", s.requireAuth(s.handleShareLiveChannel))
-	mux.Handle("GET /api/v1/livetv/sessions", s.requireAuth(s.handleListLiveSessions))
+	mux.Handle("GET /api/v1/livetv/sessions", s.requireAdmin(s.handleListLiveSessions))
 	// 分片路由必须与播放列表同级：m3u8 里写的是相对文件名，客户端会拿
 	// 播放列表的 URL 当基准去拼（与点播那边同一个坑，见 handlePlayStream 的注释）。
 	mux.Handle("GET /api/v1/live/{sid}/index.m3u8", s.requireAuth(s.handleLivePlaylist))

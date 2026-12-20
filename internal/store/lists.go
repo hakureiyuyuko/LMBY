@@ -396,7 +396,8 @@ func (s *Store) AddPlaylistItems(ctx context.Context, v Viewer, id int64, itemID
 		 select $1, mi.id, $3 + row_number() over (order by array_position($2::bigint[], mi.id))
 		 from media_items mi
 		 where mi.id = any($2::bigint[]) and mi.deleted_at is null
-		 on conflict (playlist_id, item_id) do nothing`, id, itemIDs, maxOrder)
+		   and `+libraryFilter("mi.library_id", "$4")+`
+		 on conflict (playlist_id, item_id) do nothing`, id, itemIDs, maxOrder, v.SQLArgs())
 	if err != nil {
 		return 0, fmt.Errorf("加入列表失败: %w", err)
 	}
@@ -473,14 +474,14 @@ func (s *Store) ListPlaylistItems(ctx context.Context, v Viewer, id int64, limit
 		offset = 0
 	}
 
-	const cond = `pi.playlist_id = $1 and media_items.deleted_at is null`
+	cond := `pi.playlist_id = $1 and media_items.deleted_at is null and ` + libraryFilter("media_items.library_id", "$4")
 	rows, err := s.pool.Query(ctx,
 		`select `+itemListColumns+`
 		 from media_items
 		 join playlist_items pi on pi.item_id = media_items.id
 		 where `+cond+`
 		 order by pi.sort_order, pi.added_at, media_items.id
-		 limit $2 offset $3`, id, limit, offset)
+		 limit $2 offset $3`, id, limit, offset, v.SQLArgs())
 	if err != nil {
 		return nil, 0, fmt.Errorf("查询列表条目失败: %w", err)
 	}
@@ -493,7 +494,7 @@ func (s *Store) ListPlaylistItems(ctx context.Context, v Viewer, id int64, limit
 	if err := s.pool.QueryRow(ctx,
 		`select count(*) from media_items
 		 join playlist_items pi on pi.item_id = media_items.id
-		 where `+cond, id).Scan(&total); err != nil {
+		 where `+cond, id, v.SQLArgs()).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("统计列表条目失败: %w", err)
 	}
 	return items, total, nil
@@ -515,10 +516,12 @@ func (s *Store) PlaylistNeighbors(ctx context.Context, v Viewer, id, itemID int6
 		 select
 		   (select pi.item_id from playlist_items pi, cur
 		     where pi.playlist_id = $1 and (pi.sort_order, pi.added_at) < (cur.sort_order, cur.added_at)
+		       and exists (select 1 from media_items mi where mi.id = pi.item_id and mi.deleted_at is null and `+libraryFilter("mi.library_id", "$3")+`)
 		     order by pi.sort_order desc, pi.added_at desc, pi.item_id desc limit 1),
 		   (select pi.item_id from playlist_items pi, cur
 		     where pi.playlist_id = $1 and (pi.sort_order, pi.added_at) > (cur.sort_order, cur.added_at)
-		     order by pi.sort_order, pi.added_at, pi.item_id limit 1)`, id, itemID).
+		       and exists (select 1 from media_items mi where mi.id = pi.item_id and mi.deleted_at is null and `+libraryFilter("mi.library_id", "$3")+`)
+		     order by pi.sort_order, pi.added_at, pi.item_id limit 1)`, id, itemID, v.SQLArgs()).
 		Scan(&prev, &next)
 	if err != nil {
 		return nil, nil, fmt.Errorf("查询列表邻居失败: %w", err)
@@ -536,8 +539,9 @@ func (s *Store) PlaylistItemIndex(ctx context.Context, v Viewer, id, itemID int6
 		`select count(*)::int from playlist_items pi
 		 where pi.playlist_id = $1
 		   and (pi.sort_order, pi.added_at) <= (
-		         select sort_order, added_at from playlist_items where playlist_id = $1 and item_id = $2)`,
-		id, itemID).Scan(&idx); err != nil {
+		         select sort_order, added_at from playlist_items where playlist_id = $1 and item_id = $2)
+		   and exists (select 1 from media_items mi where mi.id = pi.item_id and mi.deleted_at is null and `+libraryFilter("mi.library_id", "$3")+`)`,
+		id, itemID, v.SQLArgs()).Scan(&idx); err != nil {
 		return 0, fmt.Errorf("查询列表位次失败: %w", err)
 	}
 	return idx, nil

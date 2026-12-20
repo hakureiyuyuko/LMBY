@@ -149,9 +149,14 @@ func (s *Server) handleSetFavorite(w http.ResponseWriter, r *http.Request) {
 //
 // store 是权限的唯一执行点（见 internal/store/lists.go 的说明），
 // 这里只负责把身份**原样**传下去，不做任何判断。
-func viewerOf(r *http.Request) store.Viewer {
-	u := currentAuth(r).User
-	return store.Viewer{UserID: u.ID, IsAdmin: u.IsAdmin}
+func (s *Server) viewerOf(r *http.Request) store.Viewer {
+	v, err := s.viewerFor(r.Context(), r)
+	if err != nil {
+		// 读权限失败时 fail-closed：按「什么都看不到」处理。
+		u := currentAuth(r).User
+		return store.ViewerWithoutLibraries(u.ID, u.IsAdmin)
+	}
+	return v
 }
 
 // playlistIDFromPath 取路径里的 {id}。
@@ -187,7 +192,7 @@ func (s *Server) handleListPlaylists(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := contextWithTimeout(r, 15*time.Second)
 	defer cancel()
 
-	lists, err := s.store.ListPlaylists(ctx, viewerOf(r))
+	lists, err := s.store.ListPlaylists(ctx, s.viewerOf(r))
 	if err != nil {
 		s.serverError(w, "读取列表失败", err)
 		return
@@ -208,7 +213,7 @@ func (s *Server) handleCreatePlaylist(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := contextWithTimeout(r, 15*time.Second)
 	defer cancel()
 
-	p, err := s.store.CreatePlaylist(ctx, viewerOf(r), body.Kind, body.Name, body.Overview)
+	p, err := s.store.CreatePlaylist(ctx, s.viewerOf(r), body.Kind, body.Name, body.Overview)
 	if err != nil {
 		s.writePlaylistError(w, "新建列表失败", err)
 		return
@@ -225,7 +230,7 @@ func (s *Server) handleGetPlaylist(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := contextWithTimeout(r, 10*time.Second)
 	defer cancel()
 
-	p, err := s.store.GetPlaylistFor(ctx, viewerOf(r), id)
+	p, err := s.store.GetPlaylistFor(ctx, s.viewerOf(r), id)
 	if err != nil {
 		s.writePlaylistError(w, "读取列表失败", err)
 		return
@@ -252,7 +257,7 @@ func (s *Server) handleUpdatePlaylist(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := contextWithTimeout(r, 15*time.Second)
 	defer cancel()
 
-	p, err := s.store.UpdatePlaylist(ctx, viewerOf(r), id, body.Name, body.Overview)
+	p, err := s.store.UpdatePlaylist(ctx, s.viewerOf(r), id, body.Name, body.Overview)
 	if err != nil {
 		s.writePlaylistError(w, "更新列表失败", err)
 		return
@@ -269,7 +274,7 @@ func (s *Server) handleDeletePlaylist(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := contextWithTimeout(r, 15*time.Second)
 	defer cancel()
 
-	if err := s.store.DeletePlaylist(ctx, viewerOf(r), id); err != nil {
+	if err := s.store.DeletePlaylist(ctx, s.viewerOf(r), id); err != nil {
 		s.writePlaylistError(w, "删除列表失败", err)
 		return
 	}
@@ -288,7 +293,7 @@ func (s *Server) handleListPlaylistItems(w http.ResponseWriter, r *http.Request)
 	ctx, cancel := contextWithTimeout(r, 20*time.Second)
 	defer cancel()
 
-	items, total, err := s.store.ListPlaylistItems(ctx, viewerOf(r), id, limit, offset)
+	items, total, err := s.store.ListPlaylistItems(ctx, s.viewerOf(r), id, limit, offset)
 	if err != nil {
 		s.writePlaylistError(w, "读取列表条目失败", err)
 		return
@@ -323,12 +328,12 @@ func (s *Server) handleAddPlaylistItems(w http.ResponseWriter, r *http.Request) 
 	ctx, cancel := contextWithTimeout(r, 25*time.Second)
 	defer cancel()
 
-	added, err := s.store.AddPlaylistItems(ctx, viewerOf(r), id, body.ItemIDs)
+	added, err := s.store.AddPlaylistItems(ctx, s.viewerOf(r), id, body.ItemIDs)
 	if err != nil {
 		s.writePlaylistError(w, "加入列表失败", err)
 		return
 	}
-	p, err := s.store.GetPlaylistFor(ctx, viewerOf(r), id)
+	p, err := s.store.GetPlaylistFor(ctx, s.viewerOf(r), id)
 	if err != nil {
 		s.writePlaylistError(w, "读取列表失败", err)
 		return
@@ -351,7 +356,7 @@ func (s *Server) handleReorderPlaylist(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := contextWithTimeout(r, 25*time.Second)
 	defer cancel()
 
-	if err := s.store.SetPlaylistOrder(ctx, viewerOf(r), id, body.ItemIDs); err != nil {
+	if err := s.store.SetPlaylistOrder(ctx, s.viewerOf(r), id, body.ItemIDs); err != nil {
 		s.writePlaylistError(w, "重排列表失败", err)
 		return
 	}
@@ -372,7 +377,7 @@ func (s *Server) handleRemovePlaylistItem(w http.ResponseWriter, r *http.Request
 	ctx, cancel := contextWithTimeout(r, 15*time.Second)
 	defer cancel()
 
-	if err := s.store.RemovePlaylistItems(ctx, viewerOf(r), id, []int64{itemID}); err != nil {
+	if err := s.store.RemovePlaylistItems(ctx, s.viewerOf(r), id, []int64{itemID}); err != nil {
 		s.writePlaylistError(w, "移出列表失败", err)
 		return
 	}
@@ -395,7 +400,7 @@ func (s *Server) handlePlaylistNeighbors(w http.ResponseWriter, r *http.Request)
 	ctx, cancel := contextWithTimeout(r, 15*time.Second)
 	defer cancel()
 
-	v := viewerOf(r)
+	v := s.viewerOf(r)
 	p, err := s.store.GetPlaylistFor(ctx, v, id)
 	if err != nil {
 		s.writePlaylistError(w, "读取列表失败", err)

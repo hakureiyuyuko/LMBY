@@ -37,6 +37,16 @@ func (s *Store) ViewerFor(ctx context.Context, user *User) (Viewer, error) {
 // 要传给 SQL 一律用 SQLArgs()。
 func (v Viewer) LibraryIDs() []int64 { return v.libs }
 
+// ViewerWithoutLibraries 返回「按库限制且什么都看不到」的 Viewer ——
+// 读取权限失败时的 fail-closed 兜底。
+func ViewerWithoutLibraries(userID int64, isAdmin bool) Viewer {
+	v := Viewer{UserID: userID, IsAdmin: isAdmin}
+	if !isAdmin {
+		v.libs = []int64{}
+	}
+	return v
+}
+
 // CanSeeLibrary 判断某个库是否可见。
 func (v Viewer) CanSeeLibrary(libraryID int64) bool {
 	if v.libs == nil {

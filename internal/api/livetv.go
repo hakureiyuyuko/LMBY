@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -47,12 +48,26 @@ type tvChannelView struct {
 	VideoHeight int    `json:"videoHeight,omitempty"`
 }
 
-func viewTVChannel(c store.TVChannel) tvChannelView {
+// redactTVURL 给非管理员看的上游地址：只留 scheme://host ——
+// path/query 里可能有 AuthInfo / userid / token 等订阅凭据。
+func redactTVURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
+}
+
+func viewTVChannel(c store.TVChannel, isAdmin bool) tvChannelView {
+	rawURL := c.URL
+	if !isAdmin {
+		rawURL = redactTVURL(c.URL)
+	}
 	v := tvChannelView{
 		ID:          c.ID,
 		SourceID:    c.SourceID,
 		Name:        c.Name,
-		URL:         c.URL,
+		URL:         rawURL,
 		Kind:        livetv.KindLabel(c.URL),
 		Group:       c.Group,
 		Logo:        c.Logo,
@@ -155,7 +170,7 @@ func (s *Server) handleListTVChannels(w http.ResponseWriter, r *http.Request) {
 
 	out := make([]tvChannelView, 0, len(channels))
 	for _, c := range channels {
-		out = append(out, viewTVChannel(c))
+		out = append(out, viewTVChannel(c, currentAuth(r).User.IsAdmin))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"channels": out,
@@ -188,7 +203,7 @@ func (s *Server) handleGetTVChannel(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, "读取频道失败", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, viewTVChannel(*c))
+	writeJSON(w, http.StatusOK, viewTVChannel(*c, currentAuth(r).User.IsAdmin))
 }
 
 // tvChannelPatchRequest 是频道手动编辑的请求体（nil = 不改）。
@@ -235,7 +250,7 @@ func (s *Server) handleUpdateTVChannel(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, "读取频道失败", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, viewTVChannel(*c))
+	writeJSON(w, http.StatusOK, viewTVChannel(*c, currentAuth(r).User.IsAdmin))
 }
 
 // handleToggleTVFavorite 切换收藏。
