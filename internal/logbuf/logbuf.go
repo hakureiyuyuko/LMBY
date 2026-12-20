@@ -150,6 +150,9 @@ func (b *Buffer) Snapshot(limit int, minLevel slog.Level, query string) ([]Entry
 	if limit <= 0 {
 		limit = 200
 	}
+	if limit > 5000 {
+		limit = 5000
+	}
 	q := strings.ToLower(strings.TrimSpace(query))
 	r := b.r
 	r.mu.RLock()

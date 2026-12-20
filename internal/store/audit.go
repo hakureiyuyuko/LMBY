@@ -76,6 +76,11 @@ func (s *Store) ListAuditLogs(ctx context.Context, f AuditFilter) ([]AuditEntry,
 	if f.Limit <= 0 {
 		f.Limit = 100
 	}
+	// 上限也在 store 层兜一道：CodeQL 的 uncontrolled-allocation-size 看不到
+	// handler 里的 clamp，直接 make([]AuditEntry, 0, f.Limit) 会被报。
+	if f.Limit > 600 {
+		f.Limit = 600
+	}
 
 	var args []any
 	ph := func(v any) string {

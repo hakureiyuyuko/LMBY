@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"log"
 	"net"
 	"net/http"
 )
@@ -46,7 +47,9 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
-		writeError(w, http.StatusBadRequest, "请求体格式错误："+err.Error())
+		// 细节（Go 的结构体名/字段名）只进日志，不回给客户端。
+		log.Printf("请求体解析失败: %v", err)
+		writeError(w, http.StatusBadRequest, "请求体格式错误")
 		return false
 	}
 	return true

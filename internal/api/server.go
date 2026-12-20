@@ -187,13 +187,13 @@ func (s *Server) Handler() http.Handler {
 
 	// ---- 媒体库与扫描 ----
 	mux.Handle("GET /api/v1/libraries", s.requireAuth(s.handleListLibraries))
-	mux.Handle("POST /api/v1/libraries", s.requireAuth(s.handleCreateLibrary))
+	mux.Handle("POST /api/v1/libraries", s.requireAdmin(s.handleCreateLibrary))
 	mux.Handle("GET /api/v1/libraries/{id}", s.requireAuth(s.handleGetLibrary))
-	mux.Handle("PATCH /api/v1/libraries/{id}", s.requireAuth(s.handleUpdateLibrary))
-	mux.Handle("DELETE /api/v1/libraries/{id}", s.requireAuth(s.handleDeleteLibrary))
+	mux.Handle("PATCH /api/v1/libraries/{id}", s.requireAdmin(s.handleUpdateLibrary))
+	mux.Handle("DELETE /api/v1/libraries/{id}", s.requireAdmin(s.handleDeleteLibrary))
 	// 只读库的刮削产物（overlay）：清空 + 看板统计
-	mux.Handle("DELETE /api/v1/libraries/{id}/overlay", s.requireAuth(s.handleClearLibraryOverlay))
-	mux.Handle("GET /api/v1/overlay", s.requireAuth(s.handleOverlayStats))
+	mux.Handle("DELETE /api/v1/libraries/{id}/overlay", s.requireAdmin(s.handleClearLibraryOverlay))
+	mux.Handle("GET /api/v1/overlay", s.requireAdmin(s.handleOverlayStats))
 
 	// 用户与权限（管理员）—— 见 docs/notes/users-permissions.md
 	mux.Handle("GET /api/v1/users", s.requireAdmin(s.handleListUsers))
@@ -202,9 +202,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("PUT /api/v1/users/{id}/libraries", s.requireAdmin(s.handleSetUserLibraries))
 	mux.Handle("POST /api/v1/users/{id}/password", s.requireAdmin(s.handleSetUserPassword))
 	mux.Handle("DELETE /api/v1/users/{id}", s.requireAdmin(s.handleDeleteUser))
-	mux.Handle("POST /api/v1/libraries/{id}/scan", s.requireAuth(s.handleStartScan))
-	mux.Handle("DELETE /api/v1/libraries/{id}/scan", s.requireAuth(s.handleCancelScan))
-	mux.Handle("GET /api/v1/libraries/{id}/scan", s.requireAuth(s.handleScanStatus))
+	mux.Handle("POST /api/v1/libraries/{id}/scan", s.requireAdmin(s.handleStartScan))
+	mux.Handle("DELETE /api/v1/libraries/{id}/scan", s.requireAdmin(s.handleCancelScan))
+	mux.Handle("GET /api/v1/libraries/{id}/scan", s.requireAdmin(s.handleScanStatus))
 	mux.Handle("GET /api/v1/libraries/{id}/items", s.requireAuth(s.handleListItems))
 
 	// ---- 设置（管理员）----
@@ -262,12 +262,12 @@ func (s *Server) Handler() http.Handler {
 	// ---- 浏览（海报墙 / 子项）与批量操作 ----
 	mux.Handle("GET /api/v1/libraries/{id}/browse", s.requireAuth(s.handleBrowseLibrary))
 	mux.Handle("GET /api/v1/items/{id}/children", s.requireAuth(s.handleItemChildren))
-	mux.Handle("POST /api/v1/items/batch", s.requireAuth(s.handleBatchItems))
+	mux.Handle("POST /api/v1/items/batch", s.requireAdmin(s.handleBatchItems))
 
 	// ---- 条目详情与人工编辑（字段锁定）----
 	mux.Handle("GET /api/v1/items/{id}", s.requireAuth(s.handleGetItem))
-	mux.Handle("PATCH /api/v1/items/{id}", s.requireAuth(s.handleUpdateItem))
-	mux.Handle("POST /api/v1/items/{id}/scrape", s.requireAuth(s.handleEnqueueItemScrape))
+	mux.Handle("PATCH /api/v1/items/{id}", s.requireAdmin(s.handleUpdateItem))
+	mux.Handle("POST /api/v1/items/{id}/scrape", s.requireAdmin(s.handleEnqueueItemScrape))
 
 	// 贡献到 KeqDB（LMBY 的配套社区元数据库）：管理员手动上传该条目，
 	// 以及查本实例的贡献状态。
@@ -283,20 +283,20 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/items/{id}/related", s.requireAuth(s.handleItemRelated))
 
 	// ---- 人工匹配 ----
-	mux.Handle("GET /api/v1/items/{id}/match", s.requireAuth(s.handleGetItemMatch))
-	mux.Handle("POST /api/v1/items/{id}/match", s.requireAuth(s.handleApplyItemMatch))
-	mux.Handle("POST /api/v1/items/{id}/match/search", s.requireAuth(s.handleSearchItemMatch))
-	mux.Handle("POST /api/v1/items/{id}/match/skip", s.requireAuth(s.handleSkipItemMatch))
+	mux.Handle("GET /api/v1/items/{id}/match", s.requireAdmin(s.handleGetItemMatch))
+	mux.Handle("POST /api/v1/items/{id}/match", s.requireAdmin(s.handleApplyItemMatch))
+	mux.Handle("POST /api/v1/items/{id}/match/search", s.requireAdmin(s.handleSearchItemMatch))
+	mux.Handle("POST /api/v1/items/{id}/match/skip", s.requireAdmin(s.handleSkipItemMatch))
 
 	// ---- 后台任务队列（探测 / 刮削）----
 	mux.Handle("GET /api/v1/tasks", s.requireAuth(s.handleTaskStats))
-	mux.Handle("POST /api/v1/libraries/{id}/probe", s.requireAuth(s.handleEnqueueProbes))
-	mux.Handle("POST /api/v1/libraries/{id}/probe/reset", s.requireAuth(s.handleResetFailedProbes))
+	mux.Handle("POST /api/v1/libraries/{id}/probe", s.requireAdmin(s.handleEnqueueProbes))
+	mux.Handle("POST /api/v1/libraries/{id}/probe/reset", s.requireAdmin(s.handleResetFailedProbes))
 
 	// ---- 刮削（元数据）----
-	mux.Handle("POST /api/v1/libraries/{id}/scrape", s.requireAuth(s.handleEnqueueScrapes))
-	mux.Handle("GET /api/v1/libraries/{id}/scrape", s.requireAuth(s.handleScrapeStatus))
-	mux.Handle("POST /api/v1/libraries/{id}/scrape/reset", s.requireAuth(s.handleResetFailedScrapes))
+	mux.Handle("POST /api/v1/libraries/{id}/scrape", s.requireAdmin(s.handleEnqueueScrapes))
+	mux.Handle("GET /api/v1/libraries/{id}/scrape", s.requireAdmin(s.handleScrapeStatus))
+	mux.Handle("POST /api/v1/libraries/{id}/scrape/reset", s.requireAdmin(s.handleResetFailedScrapes))
 
 	// ---- 实时事件（SSE）----
 	mux.Handle("GET /api/v1/events", s.requireAuth(s.handleEvents))

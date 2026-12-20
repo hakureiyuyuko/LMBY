@@ -17,17 +17,13 @@ import (
 //   - GET /libraries/{id}/items 是「原始条目表」，平铺所有类型（含季与集），排查问题用；
 //   - GET /libraries/{id}/browse 是「给人看的」，只要顶层、带海报、可按年份/最近添加排序。
 func (s *Server) handleBrowseLibrary(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r)
+	lib, ok := s.libraryForRequest(w, r)
 	if !ok {
 		return
 	}
+	id := lib.ID
 	ctx, cancel := contextWithTimeout(r, 20*time.Second)
 	defer cancel()
-
-	if _, err := s.store.GetLibrary(ctx, id); err != nil {
-		s.notFoundOrError(w, err)
-		return
-	}
 
 	kind := strings.TrimSpace(r.URL.Query().Get("kind"))
 	if kind != "" && kind != "movie" && kind != "series" {

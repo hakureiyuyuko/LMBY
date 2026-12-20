@@ -86,6 +86,9 @@ func (s *Store) TopWatchedItems(ctx context.Context, limit int) ([]WatchedItem, 
 	if limit <= 0 {
 		limit = 10
 	}
+	if limit > 50 {
+		limit = 50
+	}
 	// 剧集归到它所属的剧（coalesce(series_id, id)）：一集也算这部剧；
 	// 电影没有 series_id，就是它自己。
 	rows, err := s.pool.Query(ctx,
@@ -122,6 +125,9 @@ func (s *Store) TopWatchers(ctx context.Context, limit int) ([]Watcher, error) {
 	if limit <= 0 {
 		limit = 10
 	}
+	if limit > 50 {
+		limit = 50
+	}
 	rows, err := s.pool.Query(ctx,
 		`select u.id, u.username, u.display_name,
 		        coalesce(sum(pp.play_count), 0)::bigint, count(*)::bigint,
@@ -154,6 +160,9 @@ func (s *Store) TopWatchers(ctx context.Context, limit int) ([]Watcher, error) {
 func (s *Store) ListWatchRecords(ctx context.Context, userID int64, limit, offset int) ([]WatchRecord, int, error) {
 	if limit <= 0 {
 		limit = 50
+	}
+	if limit > 500 {
+		limit = 500
 	}
 
 	var total int

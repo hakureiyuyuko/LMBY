@@ -82,7 +82,7 @@ func (w *walker) resolveImageOwner(ctx context.Context, dir string, img imageEnt
 		seriesDir := w.seriesDirOf(dir)
 		if seriesID, ok := w.seriesItemByDir[seriesDir]; ok {
 			season := seasonFromPosterToken(m[1])
-			if id, err := w.st.FindSeasonID(ctx, seriesID, int32(season)); err == nil {
+			if id, err := w.st.FindSeasonID(ctx, seriesID, clampInt32(season)); err == nil {
 				return id, "poster", true
 			}
 		}
