@@ -198,9 +198,12 @@ func scanProgress(row pgx.Row) (*PlaybackProgress, error) {
 //
 // 两种方向都把 position_ticks 归零：标记已看之后进度条还停在一半，
 // 对用户是自相矛盾的状态（首页会继续把他拉回这一集）。
-func (s *Store) SetPlayed(ctx context.Context, userID int64, itemIDs []int64, played bool) error {
+func (s *Store) SetPlayed(ctx context.Context, userID int64, itemIDs []int64, played bool, libs []int64) error {
 	if len(itemIDs) == 0 {
 		return nil
+	}
+	if libs == nil {
+		libs = []int64{}
 	}
 	_, err := s.pool.Exec(ctx,
 		`insert into playback_progress
@@ -208,13 +211,13 @@ func (s *Store) SetPlayed(ctx context.Context, userID int64, itemIDs []int64, pl
 		 select $1, i.id, 0, coalesce(i.runtime_ticks, 0), $3,
 		        case when $3 then now() else null end, now()
 		 from media_items i
-		 where i.id = any($2)
+		 where i.id = any($2) and `+libraryFilter("i.library_id", "$4")+`
 		 on conflict (user_id, item_id) do update set
 		   played = excluded.played,
 		   position_ticks = 0,
 		   last_played_at = coalesce(playback_progress.last_played_at, excluded.last_played_at),
 		   updated_at = now()`,
-		userID, itemIDs, played)
+		userID, itemIDs, played, libs)
 	if err != nil {
 		return fmt.Errorf("标记已看状态失败: %w", err)
 	}

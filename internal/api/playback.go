@@ -944,7 +944,7 @@ func (s *Server) saveProgress(ctx context.Context, ps *playSession, positionTick
 
 	// 看到片尾就自动标记已看（并清掉续播位置，否则首页会一直把这条拉回来）。
 	if duration > 0 && float64(positionTicks) >= float64(duration)*playedRatio {
-		if err := s.store.SetPlayed(ctx, ps.UserID, []int64{ps.ItemID}, true); err != nil {
+		if err := s.store.SetPlayed(ctx, ps.UserID, []int64{ps.ItemID}, true, nil); err != nil {
 			return nil, err
 		}
 	}
@@ -1308,7 +1308,12 @@ func (s *Server) handleSetPlayed(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "一次最多标记 500 个条目")
 		return
 	}
-	if err := s.store.SetPlayed(r.Context(), authCtx.User.ID, body.ItemIDs, body.Played); err != nil {
+	v, verr := s.viewerFor(r.Context(), r)
+	if verr != nil {
+		s.serverError(w, "读取权限失败", verr)
+		return
+	}
+	if err := s.store.SetPlayed(r.Context(), authCtx.User.ID, body.ItemIDs, body.Played, v.SQLArgs()); err != nil {
 		s.serverError(w, "标记已看状态失败", err)
 		return
 	}

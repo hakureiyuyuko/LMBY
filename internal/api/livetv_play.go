@@ -319,6 +319,13 @@ func (s *Server) handleStartLivePlay(w http.ResponseWriter, r *http.Request) {
 // handleStopLivePlay 主动停止一次播放（浏览器切台/关页面时会调）。
 func (s *Server) handleStopLivePlay(w http.ResponseWriter, r *http.Request) {
 	sid := r.PathValue("sid")
+	// 只能停自己的会话（管理员除外）；别人的按「不存在」处理，不泄露存在性。
+	if cur := s.livePlays.get(sid, time.Now()); cur != nil {
+		if auth := currentAuth(r); auth != nil && auth.User != nil && !auth.User.IsAdmin && cur.userID != auth.User.ID {
+			writeError(w, http.StatusNotFound, "播放会话不存在")
+			return
+		}
+	}
 	ps := s.livePlays.remove(sid)
 	if ps == nil {
 		writeError(w, http.StatusNotFound, "播放会话不存在")
@@ -528,6 +535,11 @@ func (s *Server) handleShareLiveChannel(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	a := currentAuth(r)
+	// 外链不需要登录就能播 —— 所以这里必须校验账号的直播权限（关掉直播的账号不能生成外链）。
+	if v, verr := s.viewerFor(r.Context(), r); verr == nil && !v.IsAdmin && !v.AllowLiveTV {
+		writeError(w, http.StatusForbidden, "当前账号没有直播权限")
+		return
+	}
 	ctx, cancel := contextWithTimeout(r, 10*time.Second)
 	defer cancel()
 
