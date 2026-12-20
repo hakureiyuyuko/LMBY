@@ -52,6 +52,16 @@ jobs:
           go-version: "1.27"
           cache: true
 
+      - name: Go 版本断言（必须 ≥ 1.27.5）
+        run: |
+          set -euo pipefail
+          go version
+          v=$(go env GOVERSION)
+          case "$v" in
+            go1.27.[5-9]*|go1.2[8-9]*|go1.3*) ;;
+            *) echo "需要 Go >= 1.27.5（当前 $v）"; exit 1 ;;
+          esac
+
       - name: 编译
         env:
           GOOS: ${{ matrix.goos }}

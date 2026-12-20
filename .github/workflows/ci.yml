@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # 自托管 runner 上跳过 setup-go：Go 1.27.1 已在镜像里（/usr/local/go → /usr/local/bin/go）。
+      # 自托管 runner 上跳过 setup-go：Go 1.27.5 已在镜像里（/usr/local/go → /usr/local/bin/go）。
       # 实测这台 runner 上 setup-go 会去 GitHub 的 artifact/results 服务（20.209.226.x:443）
       # 拉版本清单/建连接，而那条请求拿到 ESTAB 后不再有任何数据回来 —— 进程 CPU 只用了 1 秒、
       # io 计数冻结、两个 socket 干等，整个 job 卡死在“正在设置 Go”。所以只在云端 runner 上用。
@@ -34,8 +34,14 @@ jobs:
           go-version: "1.27"
           cache: true
 
-      - name: Go 版本自检
-        run: go version
+      - name: Go 版本自检（必须 ≥ 1.27.5）
+        run: |
+          go version
+          v=$(go env GOVERSION)
+          case "$v" in
+            go1.27.[5-9]*|go1.2[8-9]*|go1.3*) ;;
+            *) echo "需要 Go >= 1.27.5（当前 $v）—— 自托管 runner 的 /usr/local/go 该升级了"; exit 1 ;;
+          esac
 
       - name: go vet
         run: go vet ./...

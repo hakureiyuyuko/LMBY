@@ -16,7 +16,7 @@ COPY web/ ./
 RUN npm run build
 
 # ---------------------------------------------------------------- 后端
-FROM golang:1.27-bookworm AS builder
+FROM golang:1.27.5-bookworm AS builder
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -31,7 +31,7 @@ RUN CGO_ENABLED=0 go build \
       -o /out/lmby ./cmd/lmby
 
 # ---------------------------------------------------------------- 运行
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ffmpeg \

@@ -9,7 +9,7 @@
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     container_name: lmby-postgres
     restart: unless-stopped
     environment:
